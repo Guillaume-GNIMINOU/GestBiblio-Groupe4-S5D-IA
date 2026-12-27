@@ -2,17 +2,15 @@
 
 from stockage import charger, sauvegarder, prochain_id, LIVRES, EMPRUNTS
 
-
-def _verifier(titre, auteur, exemplaires):
+def _verifier(titre, auteur, libelle, exemplaires):
     """Nettoie les champs d'un livre ; lève ValueError s'ils sont invalides."""
-    titre, auteur = titre.strip(), auteur.strip()
+    titre, auteur, libelle = titre.strip(), auteur.strip(), libelle.strip()
     exemplaires = str(exemplaires).strip()
     if not titre or not auteur:
         raise ValueError("Le titre et l'auteur sont obligatoires.")
     if not exemplaires.isdecimal():
         raise ValueError("Le nombre d'exemplaires doit être un entier positif ou nul.")
-    return titre, auteur, exemplaires
-
+    return titre, auteur, libelle, int(exemplaires)
 
 def _nombre_en_cours(livre_id):
     """Nombre d'emprunts non rendus pour ce livre."""
@@ -22,36 +20,31 @@ def _nombre_en_cours(livre_id):
         and e.get("date_retour", e.get("date-retour")) is None
     )
 
-
-def ajouter_livre(titre, auteur, exemplaires, libelle=""):
+def ajouter_livre(titre, auteur, libelle, exemplaires):
     """Ajoute un livre et renvoie le dictionnaire créé."""
-    titre, auteur, exemplaires = _verifier(titre, auteur, exemplaires)
+    titre, auteur, libelle, exemplaires = _verifier(titre, auteur, libelle, exemplaires)
     livres = charger(LIVRES)
     livre = {
         "id": prochain_id(livres),
         "titre": titre,
         "auteur": auteur,
-        "libelle": libelle.strip(),
+        "libelle": libelle,
         "exemplaires": exemplaires,
     }
     livres.append(livre)
     sauvegarder(LIVRES, livres)
     return livre
 
-
-def modifier_livre(id, titre, auteur, exemplaires, libelle=None):
+def modifier_livre(id, titre, auteur, libelle, exemplaires):
     """Modifie un livre. Renvoie False s'il est introuvable."""
-    titre, auteur, exemplaires = _verifier(titre, auteur, exemplaires)
+    titre, auteur, libelle, exemplaires = _verifier(titre, auteur, libelle, exemplaires)
     livres = charger(LIVRES)
     for livre in livres:
         if livre["id"] == id:
-            livre.update(titre=titre, auteur=auteur, exemplaires=exemplaires)
-            if libelle is not None:
-                livre["libelle"] = libelle.strip()
+            livre.update(titre=titre, auteur=auteur, libelle=libelle, exemplaires=exemplaires)
             sauvegarder(LIVRES, livres)
             return True
     return False
-
 
 def supprimer_livre(id):
     """Supprime un livre. Renvoie False s'il est introuvable ou emprunté."""
@@ -62,11 +55,9 @@ def supprimer_livre(id):
     sauvegarder(LIVRES, restants)
     return True
 
-
 def lister_livres():
     """Renvoie la liste de tous les livres."""
     return charger(LIVRES)
-
 
 def rechercher_livres(texte):
     """Renvoie les livres dont le titre ou l'auteur contient le texte."""
@@ -76,14 +67,12 @@ def rechercher_livres(texte):
         if texte in livre["titre"].lower() or texte in livre["auteur"].lower()
     ]
 
-
 def trouver_livre(id):
     """Renvoie le livre portant cet id, ou None."""
     for livre in charger(LIVRES):
         if livre["id"] == id:
             return livre
     return None
-
 
 def menu():
     """Menu de gestion des livres, appelé par main.py."""
@@ -95,7 +84,7 @@ def menu():
 3. Rechercher un livre
 4. Modifier un livre
 5. Supprimer un livre
-0. Retour
+6. Retour
 ========================================""")
         choix = input("Votre choix : ").strip()
         try:
@@ -103,8 +92,8 @@ def menu():
                 livre = ajouter_livre(
                     input("Titre : "),
                     input("Auteur : "),
-                    input("Nombre d'exemplaires : "),
                     input("Libellé : "),
+                    input("Nombre d'exemplaires : "),
                 )
                 print(f"Livre ajouté avec l'ID {livre['id']}.")
             elif choix in ("2", "3"):
@@ -122,7 +111,7 @@ Titre         : {livre['titre']}
 Auteur        : {livre['auteur']}
 Libellé       : {livre.get('libelle', '')}
 Exemplaires   : {livre['exemplaires']} (empruntés : {en_cours})
-Disponibilité : {"Disponible" if en_cours == 0 else "Emprunté"}
+Disponibilité : {"Disponible" if en_cours < int(livre['exemplaires']) else "Indisponible"}
 ----------------------------------------""")
             elif choix == "4":
                 livre = trouver_livre(int(input("ID du livre à modifier : ")))
@@ -134,9 +123,8 @@ Disponibilité : {"Disponible" if en_cours == 0 else "Emprunté"}
                     livre["id"],
                     input(f"Titre ({livre['titre']}) : ").strip() or livre["titre"],
                     input(f"Auteur ({livre['auteur']}) : ").strip() or livre["auteur"],
-                    input(f"Exemplaires ({livre['exemplaires']}) : ").strip()
-                    or livre["exemplaires"],
-                    input(f"Libellé ({livre.get('libelle', '')}) : ").strip() or None,
+                    input(f"Libellé ({livre.get('libelle', '')}) : ").strip() or livre.get('libelle', ''),
+                    input(f"Exemplaires ({livre['exemplaires']}) : ").strip() or livre["exemplaires"],
                 )
                 print("Livre modifié avec succès.")
             elif choix == "5":
@@ -144,12 +132,12 @@ Disponibilité : {"Disponible" if en_cours == 0 else "Emprunté"}
                     print("Livre supprimé avec succès.")
                 else:
                     print("Suppression impossible : livre introuvable ou emprunté.")
-            elif choix == "0":
+            elif choix == "6":
                 break
             else:
                 print("Choix invalide.")
         except ValueError as erreur:
             print(f"Erreur : {erreur}")
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     menu()
