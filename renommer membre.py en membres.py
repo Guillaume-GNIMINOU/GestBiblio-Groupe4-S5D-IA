@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import membre
+import membres
 import stockage
 
 
